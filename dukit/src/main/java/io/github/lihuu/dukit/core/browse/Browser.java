@@ -89,6 +89,8 @@ public final class Browser {
             } else if ("t".equals(command) || "files".equals(command)) {
                 showFiles = !showFiles;
                 render();
+            } else if ("r".equals(command) || "refresh".equals(command)) {
+                refresh();
             } else if (command.startsWith("sort ")) {
                 setSort(command);
             } else if (command.matches("\\d+")) {
@@ -168,6 +170,29 @@ public final class Browser {
         } catch (DeleteException inconsistent) {
             out.println(style.warning("moved, but the view is stale: " + inconsistent.getMessage()));
         }
+        render();
+    }
+
+    /**
+     * Rescans the directory on screen and splices the fresh subtree in, so the listing shows
+     * what the disk holds now rather than what it held at the scan. The trail stays on the
+     * same directory.
+     */
+    private void refresh() {
+        Path directory = currentDirectory();
+        DirEntry before = trail.peek();
+        try {
+            result = Refresher.refresh(result, directory, exclusions, (files, bytes, dir) -> { });
+        } catch (IOException | DeleteException failure) {
+            out.println(style.error("refresh failed: " + failure.getMessage()));
+            return;
+        }
+        trail.clear();
+        for (DirEntry entry : result.chainTo(directory)) {
+            // The chain runs root -> current; the trail's head must be the current directory.
+            trail.addFirst(entry);
+        }
+        out.println(style.muted("refreshed: " + Refresher.outcome(before, trail.peek())));
         render();
     }
 
@@ -260,7 +285,7 @@ public final class Browser {
                     HumanBytes.format(file.diskSize()), file.name())));
         }
         out.println(style.muted(String.format(Locale.US,
-                "<n> enter · .. up · top · s/sort sort · t files(%s) · q quit · ? help",
+                "<n> enter · .. up · top · s/sort sort · t files(%s) · r refresh · q quit · ? help",
                 filesMode(current))));
     }
 
@@ -271,6 +296,7 @@ public final class Browser {
         out.println(style.muted("top            go back to the scan root"));
         out.println(style.muted("s              cycle sort: size -> name -> count"));
         out.println(style.muted("t or files     show / hide the current directory's files"));
+        out.println(style.muted("r or refresh   rescan the current directory"));
         out.println(style.muted("sort <key>     order by size, name or count"));
         out.println(style.muted("[enter]        re-render the current directory"));
         out.println(style.muted("q              quit (end of input also quits)"));

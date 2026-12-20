@@ -29,6 +29,13 @@ import java.util.PriorityQueue;
  */
 public final class DirectoryLister {
     /**
+     * How many of a directory's largest direct files the interactive scans retain as a
+     * preview. It is only the fallback for when the directory itself can no longer be read:
+     * as long as it can, the listing below is exact and complete.
+     */
+    public static final int PREVIEW_FILES = 10;
+
+    /**
      * Files listed per directory. A directory with more is truncated to the largest ones;
      * the listing reports the full count so the browser can say what it left out.
      */

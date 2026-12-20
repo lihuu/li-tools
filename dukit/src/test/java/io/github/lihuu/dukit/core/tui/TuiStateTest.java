@@ -1,10 +1,14 @@
 package io.github.lihuu.dukit.core.tui;
 
+import io.github.lihuu.dukit.core.browse.Refresher;
 import io.github.lihuu.dukit.core.browse.SortKey;
+import io.github.lihuu.dukit.core.delete.DeleteException;
+import io.github.lihuu.dukit.core.delete.TreeUpdater;
 import io.github.lihuu.dukit.core.model.DirEntry;
 import io.github.lihuu.dukit.core.model.ScanResult;
 import io.github.lihuu.dukit.core.model.TreeEntry;
 import io.github.lihuu.dukit.core.scan.DirectoryScanner;
+import io.github.lihuu.dukit.core.scan.Exclusions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -232,6 +236,98 @@ class TuiStateTest {
         TuiState state = new TuiState(scan);
         assertFalse(state.handle(Key.QUIT, 10));
         assertTrue(state.handle(Key.NONE, 10));
+    }
+
+    @Test
+    void aRefreshedTreeKeepsTheCursorOnTheSameEntry() throws IOException, DeleteException {
+        TuiState state = new TuiState(scan);
+        assertEquals("alpha", state.selectedEntry().name());
+        Files.delete(base.resolve("alpha/big.bin"));
+        Files.delete(base.resolve("alpha/nested/deep.bin"));
+        ScanResult refreshed = Refresher.refresh(scan, base, Exclusions.none(), (files, bytes, dir) -> { });
+
+        state.replaceResult(refreshed, 10);
+
+        assertSame(refreshed.root(), state.current());
+        assertEquals(List.of("beta", "alpha", "gamma"), state.entries().stream().map(TreeEntry::name).toList(),
+                "alpha shrank below beta");
+        assertEquals("alpha", state.selectedEntry().name(), "the cursor follows the entry, not its old index");
+        assertEquals(1, state.selected());
+    }
+
+    @Test
+    void aRefreshKeepsTheSelectionInsideTheVisibleRows() throws IOException, DeleteException {
+        Path base = temporary.resolve("scroll");
+        Files.createDirectories(base.resolve("alpha"));
+        Files.createDirectories(base.resolve("beta"));
+        Files.createDirectories(base.resolve("delta"));
+        Files.createDirectories(base.resolve("gamma"));
+        Files.writeString(base.resolve("alpha/big.bin"), "x".repeat(300), StandardCharsets.US_ASCII);
+        Files.writeString(base.resolve("beta/mid.bin"), "x".repeat(100), StandardCharsets.US_ASCII);
+        Files.writeString(base.resolve("delta/small.bin"), "x".repeat(50), StandardCharsets.US_ASCII);
+        ScanResult result = new DirectoryScanner(List.of()).scan(base, (files, bytes, dir) -> { });
+        TuiState state = new TuiState(result);
+        assertEquals("alpha", state.selectedEntry().name());
+        Files.delete(base.resolve("alpha/big.bin"));
+        ScanResult refreshed = Refresher.refresh(result, base, Exclusions.none(), (files, bytes, dir) -> { });
+
+        state.replaceResult(refreshed, 2);
+
+        assertEquals("alpha", state.selectedEntry().name());
+        assertEquals(1, state.scroll(), "alpha moved below the first two rows, so the window follows it");
+    }
+
+    @Test
+    void refreshingAnAncestorKeepsTheUserWhereTheyAre() throws IOException, DeleteException {
+        TuiState state = new TuiState(scan);
+        state.handle(Key.ENTER, 10);
+        Files.writeString(base.resolve("beta/new.bin"), "x".repeat(900), StandardCharsets.US_ASCII);
+        ScanResult refreshed = Refresher.refresh(scan, base, Exclusions.none(), (files, bytes, dir) -> { });
+
+        state.replaceResult(refreshed, 10);
+
+        assertEquals("alpha", state.current().name());
+        assertSame(child(refreshed.root(), "alpha"), state.current(), "the trail now points into the new tree");
+        assertEquals(scan.path().resolve("alpha").toString(), state.currentPath());
+    }
+
+    @Test
+    void afterADeleteTheCursorLandsOnTheEntryThatTookItsPlace() throws DeleteException {
+        TuiState state = new TuiState(scan);
+        assertEquals("alpha", state.selectedEntry().name());
+
+        state.replaceResult(TreeUpdater.remove(scan, base.resolve("alpha")), 10);
+
+        assertEquals("beta", state.selectedEntry().name());
+    }
+
+    @Test
+    void aTrailIntoADirectoryThatIsGoneFallsBackToTheNearestSurvivingAncestor() throws DeleteException {
+        TuiState state = new TuiState(scan);
+        state.handle(Key.ENTER, 10);
+        state.handle(Key.ENTER, 10);
+        assertEquals("nested", state.current().name());
+
+        ScanResult updated = TreeUpdater.remove(scan, base.resolve("alpha"));
+        state.replaceResult(updated, 10);
+
+        assertSame(updated.root(), state.current());
+    }
+
+    @Test
+    void aNoticeClearsOnTheNextKeyButSurvivesTheIdleRedraw() {
+        TuiState state = new TuiState(scan);
+        state.setNotice("refreshed");
+
+        state.handle(Key.NONE, 10);
+        assertEquals("refreshed", state.notice(), "an idle redraw is not a key press");
+
+        state.handle(Key.DOWN, 10);
+        assertNull(state.notice(), "it described a state the user has just left");
+    }
+
+    private static DirEntry child(DirEntry directory, String name) {
+        return directory.children().stream().filter(c -> c.name().equals(name)).findFirst().orElseThrow();
     }
 
     private ScanResult scanWithFiles(int limit) throws IOException {

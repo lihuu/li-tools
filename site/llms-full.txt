@@ -157,6 +157,7 @@ A cross-platform disk usage analyzer inspired by ncdu: scan a directory tree onc
    - `dukit browse [path]`
    - Alternate screen, arrow-key selection, Enter to descend, Backspace to return, `s` to cycle sort, `t` to show the current directory's largest direct files.
    - `d` opens a modal confirmation dialog showing path, size, and destination Trash; `y` moves the subtree safely to the OS Trash (macOS `~/.Trash`, Linux freedesktop Trash, Windows Recycle Bin), `n`/Esc cancels. Zero permanent deletion.
+   - `r` rescans the current directory in place after files were deleted or added elsewhere: only that subtree is read again, its size and every parent's total are updated, and the cursor stays on the same entry. At the scan root it is a full rescan. Interactive only; the line-based browser takes `refresh`.
    - JLine supplies raw mode and key decoding; its FFM provider drives the Windows console through the Foreign Function & Memory API, so one implementation covers macOS, Linux and Windows 11.
    - Requires an interactive terminal; piped invocations smoothly fall back to streaming JSON.
 4. **Directories-Only JSON Tree**:

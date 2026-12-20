@@ -112,6 +112,7 @@ home / end       jump to the first or last entry
 page up / down   move a screenful
 s                cycle sort: size -> name -> count
 t                show/hide the current directory's largest direct files
+r                rescan the current directory in place
 q or ctrl-c      quit
 ```
 
@@ -122,6 +123,11 @@ retains this bounded preview only for the browser — `scan` JSON stays director
 its payload does not grow. Empty directories are still enterable — that is how you find out
 they are empty. A terminal that cannot be driven in raw mode falls back to a line-based
 browser automatically.
+
+Pressing `r` rescans the directory on screen and everything below it, for after files were
+deleted or added outside dukit: its size and every parent's total are updated in place, the
+cursor stays on the same entry, and only that subtree is read again. At the scan root it is
+a full rescan. The line-based browser takes the same action as `refresh`.
 
 JLine supplies the platform work (raw mode, key decoding, terminal size) and its FFM
 provider drives the Windows console through the Foreign Function & Memory API, so the same
@@ -170,6 +176,7 @@ diff <(jq -r '.tree | .. | objects | "\(.name) \(.size)"' before.json) \
 ## Notes
 
 - dukit can move directories to the system Trash, but **only from the interactive browser**: `d` in the full-screen UI, `delete <n>` in the line-based one. There is no CLI delete command, no `--yes`/`--dry-run`, and dukit never requests a permanent delete. On Windows the target goes to the Recycle Bin; when the Recycle Bin is disabled or full, the shell may warn and then delete permanently, which dukit does not suppress.
+- Rescanning is interactive only too: `r` in the full-screen UI and `refresh` in the line-based one reread the directory on screen and update the tree in place. There is no CLI equivalent — run `scan` again for a fresh report.
 - Output respects `NO_COLOR` and `--no-color`; piped output contains no ANSI escapes.
 - Traversal is parallel and adaptive: wide directory levels fan out across workers, narrow ones stay inline, so small trees pay no penalty. Measured on a 59 GB / 660k-file tree: 3.2s versus ncdu's 8s.
 - Progress shows files, bytes, and the current path on interactive terminals only.

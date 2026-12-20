@@ -147,6 +147,18 @@ class ScreenRendererTest {
     }
 
     @Test
+    void aNoticeSharesTheSeparatorRowSoTheFrameStaysOneScreenTall() {
+        state.setNotice("moved to Trash: something");
+
+        List<String> lines = new ScreenRenderer(false).render(state, 80, 10);
+
+        assertEquals(10, lines.size(), "a taller frame scrolls the header off the screen: " + lines);
+        assertTrue(lines.get(1).contains("in own files"), "the summary is the second row, so the header is still the first");
+        assertTrue(lines.get(2).contains("moved to Trash: something"), lines.get(2));
+        assertTrue(lines.get(9).contains("quit"), "the footer is still the last row: " + lines.get(9));
+    }
+
+    @Test
     void sortKeyIsShownInTheFooter() {
         state.handle(Key.SORT, 6);
         List<String> lines = new ScreenRenderer(false).render(state, 80, 10);
@@ -160,5 +172,35 @@ class ScreenRendererTest {
         List<String> lines = new ScreenRenderer(false).render(state, 80, 10);
 
         assertTrue(lines.get(9).trim().endsWith("2/2"), lines.get(9));
+    }
+
+    @Test
+    void footerKeepsTheLetterKeysOnAnEightyColumnTerminal() {
+        String footer = new ScreenRenderer(false).render(state, 80, 10).get(9);
+
+        assertTrue(footer.contains("r refresh"), "refresh is discoverable: " + footer);
+        assertTrue(footer.contains("q quit"), "quit is never the hint that gets cut: " + footer);
+        assertTrue(footer.trim().endsWith("1/2"), footer);
+        assertFalse(footer.contains("…"), "nothing is cut mid-word: " + footer);
+    }
+
+    @Test
+    void footerGivesUpTheArrowGesturesBeforeTheLetterKeys() {
+        String narrow = new ScreenRenderer(false).render(state, 46, 10).get(9);
+
+        assertFalse(narrow.contains("↑↓"), "on a narrow terminal the self-explanatory gestures go first: " + narrow);
+        assertTrue(narrow.contains("d delete"), narrow);
+        assertTrue(narrow.contains("r refresh"), narrow);
+        assertTrue(narrow.contains("q quit"), narrow);
+        assertFalse(narrow.contains("…"), "nothing is cut mid-word: " + narrow);
+    }
+
+    @Test
+    void statusLineIsStyledAndFitsTheWidth() {
+        ScreenRenderer renderer = new ScreenRenderer(true);
+
+        assertEquals("\033[90m  refreshing\033[0m", renderer.status("refreshing", 80));
+        assertEquals("  refreshing /some/…", new ScreenRenderer(false).status("refreshing /some/long/path", 20));
+        assertTrue(new ScreenRenderer(false).status(null, 40).startsWith("────"), "no status: the plain separator");
     }
 }
