@@ -147,6 +147,18 @@ class ScreenRendererTest {
     }
 
     @Test
+    void aNoticeSharesTheSeparatorRowSoTheFrameStaysOneScreenTall() {
+        state.setNotice("moved to Trash: something");
+
+        List<String> lines = new ScreenRenderer(false).render(state, 80, 10);
+
+        assertEquals(10, lines.size(), "a taller frame scrolls the header off the screen: " + lines);
+        assertTrue(lines.get(1).contains("in own files"), "the summary is the second row, so the header is still the first");
+        assertTrue(lines.get(2).contains("moved to Trash: something"), lines.get(2));
+        assertTrue(lines.get(9).contains("quit"), "the footer is still the last row: " + lines.get(9));
+    }
+
+    @Test
     void sortKeyIsShownInTheFooter() {
         state.handle(Key.SORT, 6);
         List<String> lines = new ScreenRenderer(false).render(state, 80, 10);
