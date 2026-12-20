@@ -59,7 +59,10 @@ public final class ScreenRenderer {
                     : String.format(Locale.US, " · %,d files shown", state.files().size());
         }
         lines.add(style(DIM, fit(summary, columns)));
-        lines.add(style(DIM, "─".repeat(columns)));
+        // A notice takes the separator's row rather than adding one: the frame must stay
+        // exactly as tall as the terminal, or every repaint scrolls the header off the top.
+        String notice = state.notice();
+        lines.add(style(DIM, notice == null ? "─".repeat(columns) : fit("  " + notice, columns)));
 
         List<TreeEntry> entries = state.entries();
         int listRows = Math.max(1, rows - 4);
@@ -81,9 +84,6 @@ public final class ScreenRenderer {
             }
         }
 
-        if (state.notice() != null) {
-            lines.add(style(DIM, fit("  " + state.notice(), columns)));
-        }
         lines.add(style(DIM, footer(state, entries.size(), columns)));
         return lines;
     }
