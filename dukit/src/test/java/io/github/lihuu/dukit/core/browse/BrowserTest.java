@@ -175,7 +175,9 @@ class BrowserTest {
         String afterRefresh = out.substring(refreshed);
         assertTrue(afterRefresh.contains(root.resolve("alpha").toString()), "still inside alpha: " + afterRefresh);
         assertTrue(afterRefresh.contains("10 B in 1 files directly"), "alpha's own files were recounted: " + afterRefresh);
-        assertFalse(afterRefresh.contains("310 B"), "the old total is gone: " + afterRefresh);
+        // The notice itself may carry the old size: Windows reports no block count, so there
+        // it reads "310 B -> 10 B". It is the listing that must have moved on.
+        assertFalse(afterRefresh.contains("310 B in 2 files"), "the old own-files total is gone: " + afterRefresh);
     }
 
     @Test
