@@ -9,11 +9,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.io.Reader;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -115,6 +118,7 @@ class BrowserTest {
 
         assertEquals(0, code);
         assertTrue(output.toString().contains("descend into entry"), output.toString());
+        assertTrue(output.toString().contains("rescan"), "refresh is in the help: " + output);
     }
 
 
@@ -153,9 +157,99 @@ class BrowserTest {
         assertTrue(out.contains("note-1.txt"), out);
     }
 
+    @Test
+    void refreshRescansTheCurrentDirectoryWithoutLeavingIt() throws IOException {
+        Browser browser = browser(new Script()
+                .command("1")
+                .change(() -> Files.delete(root.resolve("alpha/content.bin")))
+                .command("r")
+                .command("..")
+                .command("q"));
+
+        int code = browser.run();
+
+        assertEquals(0, code);
+        String out = output.toString();
+        int refreshed = out.indexOf("refreshed: ");
+        assertTrue(refreshed >= 0, "the refresh says what it did: " + out);
+        String afterRefresh = out.substring(refreshed);
+        assertTrue(afterRefresh.contains(root.resolve("alpha").toString()), "still inside alpha: " + afterRefresh);
+        assertTrue(afterRefresh.contains("10 B in 1 files directly"), "alpha's own files were recounted: " + afterRefresh);
+        assertFalse(afterRefresh.contains("310 B"), "the old total is gone: " + afterRefresh);
+    }
+
+    @Test
+    void refreshAtTheRootPicksUpWhatChangedAnywhere() throws IOException {
+        Browser browser = browser(new Script()
+                .change(() -> Files.writeString(Files.createDirectories(root.resolve("late")).resolve("big.bin"),
+                        "x".repeat(5000), StandardCharsets.US_ASCII))
+                .command("refresh")
+                .command("q"));
+
+        int code = browser.run();
+
+        assertEquals(0, code);
+        String out = output.toString();
+        assertTrue(out.substring(out.indexOf("refreshed: ")).contains("late/"), "a new directory is listed: " + out);
+    }
+
     private Browser browser(String input) throws IOException {
+        return browser(new StringReader(input));
+    }
+
+    private Browser browser(Reader input) throws IOException {
         output = new StringWriter();
         ScanResult result = new DirectoryScanner(List.of()).scan(root, (files, bytes, dir) -> { });
-        return new Browser(result, new StringReader(input), new PrintWriter(output, true), OutputStyle.plain(), null);
+        return new Browser(result, input, new PrintWriter(output, true), OutputStyle.plain(), null);
+    }
+
+    private interface DiskChange {
+        void apply() throws IOException;
+    }
+
+    /**
+     * A browser's input, one step at a time: a command line, or a change to the disk that
+     * must land between two commands — what happens in real use, when a file goes away while
+     * the browser is open.
+     */
+    private static final class Script extends Reader {
+        private final Deque<Object> steps = new ArrayDeque<>();
+        private String rest = "";
+
+        Script command(String line) {
+            steps.addLast(line);
+            return this;
+        }
+
+        Script change(DiskChange change) {
+            steps.addLast(change);
+            return this;
+        }
+
+        @Override
+        public int read(char[] buffer, int offset, int length) throws IOException {
+            if (length == 0) {
+                return 0;
+            }
+            while (rest.isEmpty()) {
+                Object next = steps.pollFirst();
+                if (next == null) {
+                    return -1;
+                }
+                if (next instanceof String line) {
+                    rest = line + "\n";
+                } else {
+                    ((DiskChange) next).apply();
+                }
+            }
+            int count = Math.min(length, rest.length());
+            rest.getChars(0, count, buffer, offset);
+            rest = rest.substring(count);
+            return count;
+        }
+
+        @Override
+        public void close() {
+        }
     }
 }

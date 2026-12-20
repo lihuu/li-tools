@@ -115,7 +115,7 @@
             "name": "全屏交互浏览在 Windows 与 SSH 上可用吗？",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "完全可用。dukit 基于 JLine 的 FFM 原生终端接入驱动备用屏幕，支持方向键上下移动、Enter 进入、Backspace 返回、s 排序、t 展开直属文件预览、d 安全移入回收站。在 Windows 11 控制台、Windows Terminal、tmux 面板与 SSH 会话中均保持一致体验。"
+              "text": "完全可用。dukit 基于 JLine 的 FFM 原生终端接入驱动备用屏幕，支持方向键上下移动、Enter 进入、Backspace 返回、s 排序、t 展开直属文件预览、d 安全移入回收站、r 就地重扫当前目录。在 Windows 11 控制台、Windows Terminal、tmux 面板与 SSH 会话中均保持一致体验。"
             }
           }
         ]
@@ -250,7 +250,7 @@
           <div class="text-slate-300 px-2 py-0.5">   4.1 GiB [█████░░░░░░░░░░░░░░░]  22.3%  prototypes/</div>
           <div class="text-slate-400 px-2 py-0.5"> 120.4 MiB [░░░░░░░░░░░░░░░░░░░░]   0.6%  docs/</div>
           <div class="text-slate-500 text-xs mt-2 border-t border-slate-800 pt-1.5 flex flex-wrap gap-2">
-            <span>↑↓ 移动</span> • <span>Enter 下钻</span> • <span>Backspace 返回</span> • <span>s 排序</span> • <span>t 预览文件</span> • <span>d 移入回收站</span> • <span>q 退出</span>
+            <span>↑↓ 移动</span> • <span>Enter 下钻</span> • <span>Backspace 返回</span> • <span>s 排序</span> • <span>t 预览文件</span> • <span>d 移入回收站</span> • <span>r 刷新</span> • <span>q 退出</span>
           </div>
         </div>
 
@@ -336,7 +336,7 @@
           </div>
           <h3 class="text-lg font-bold text-white mb-2 group-hover:text-amber-300 transition">安全回收站与文件预览</h3>
           <p class="text-xs text-slate-400 leading-relaxed">
-            按 <code class="text-amber-300">d</code> 弹出模态确认后安全移入系统回收站（macOS ~/.Trash / Linux Trash / Windows 回收站），绝不硬删。按 <code class="text-amber-300">t</code> 展开当前目录直属最大文件预览。
+            按 <code class="text-amber-300">d</code> 弹出模态确认后安全移入系统回收站（macOS ~/.Trash / Linux Trash / Windows 回收站），绝不硬删。按 <code class="text-amber-300">t</code> 展开当前目录直属最大文件预览。在 dukit 之外删了文件后按 <code class="text-amber-300">r</code> 重扫当前目录，它的大小与各级父目录的总占用就地更新。
           </p>
         </div>
       </div>
@@ -388,7 +388,7 @@
             <span class="text-xs font-mono text-slate-500">全屏交互浏览</span>
           </div>
           <p class="text-xs text-slate-400 leading-relaxed">
-            极速扫描后接管终端进入备用屏幕：方向键选择、<span class="text-slate-200">Enter</span> 下钻、<span class="text-slate-200">Backspace</span> 返回、<span class="text-slate-200">s</span> 循环切换 大小 → 名称 → 文件数、<span class="text-slate-200">t</span> 展开直属前 10 大文件预览、<span class="text-slate-200">d</span> 弹出模态确认后安全移入系统回收站（绝不硬删）。始终按占用降序并默认选中首项。在非交互式管道中自动平滑降级为 JSON 树输出。
+            极速扫描后接管终端进入备用屏幕：方向键选择、<span class="text-slate-200">Enter</span> 下钻、<span class="text-slate-200">Backspace</span> 返回、<span class="text-slate-200">s</span> 循环切换 大小 → 名称 → 文件数、<span class="text-slate-200">t</span> 展开直属前 10 大文件预览、<span class="text-slate-200">d</span> 弹出模态确认后安全移入系统回收站（绝不硬删）、<span class="text-slate-200">r</span> 就地重扫当前目录。始终按占用降序并默认选中首项。在非交互式管道中自动平滑降级为 JSON 树输出。
           </p>
         </div>
       </div>

@@ -44,6 +44,7 @@ class KeyParserTest {
         assertEquals(Key.UP, parse('k'));
         assertEquals(Key.HOME, parse('g'));
         assertEquals(Key.END, parse('G'));
+        assertEquals(Key.REFRESH, parse('r'));
         assertEquals(Key.NONE, parse('z'));
     }
 

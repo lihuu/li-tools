@@ -115,7 +115,7 @@
             "name": "Does the full-screen browser work on Windows and over SSH?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Yes. dukit's browser is powered by JLine's FFM native terminal driver into the alternate screen buffer, supporting arrow keys, Enter, Backspace, s (sort), t (preview direct files), and d (trash). It works reliably in classic Windows consoles, Windows Terminal, tmux panes, and remote SSH sessions."
+              "text": "Yes. dukit's browser is powered by JLine's FFM native terminal driver into the alternate screen buffer, supporting arrow keys, Enter, Backspace, s (sort), t (preview direct files), d (trash), and r (rescan the current directory in place). It works reliably in classic Windows consoles, Windows Terminal, tmux panes, and remote SSH sessions."
             }
           }
         ]
@@ -250,7 +250,7 @@
           <div class="text-slate-300 px-2 py-0.5">   4.1 GiB [█████░░░░░░░░░░░░░░░]  22.3%  prototypes/</div>
           <div class="text-slate-400 px-2 py-0.5"> 120.4 MiB [░░░░░░░░░░░░░░░░░░░░]   0.6%  docs/</div>
           <div class="text-slate-500 text-xs mt-2 border-t border-slate-800 pt-1.5 flex flex-wrap gap-2">
-            <span>↑↓ move</span> • <span>Enter descend</span> • <span>Backspace return</span> • <span>s sort</span> • <span>t files</span> • <span>d trash</span> • <span>q quit</span>
+            <span>↑↓ move</span> • <span>Enter descend</span> • <span>Backspace return</span> • <span>s sort</span> • <span>t files</span> • <span>d trash</span> • <span>r refresh</span> • <span>q quit</span>
           </div>
         </div>
 
@@ -336,7 +336,7 @@
           </div>
           <h3 class="text-lg font-bold text-white mb-2 group-hover:text-amber-300 transition">Safe Trash & File Preview</h3>
           <p class="text-xs text-slate-400 leading-relaxed">
-            Press <code class="text-amber-300">d</code> to review modal confirmation and move subtrees safely to the OS Trash (never hard delete). Press <code class="text-amber-300">t</code> to preview the directory's top 10 direct files.
+            Press <code class="text-amber-300">d</code> to review modal confirmation and move subtrees safely to the OS Trash (never hard delete). Press <code class="text-amber-300">t</code> to preview the directory's top 10 direct files. Press <code class="text-amber-300">r</code> to rescan the current directory after deleting files elsewhere; its size and every parent's total update in place.
           </p>
         </div>
       </div>

@@ -1,5 +1,6 @@
 package io.github.lihuu.dukit.core.tui;
 
+import io.github.lihuu.dukit.core.browse.Refresher;
 import io.github.lihuu.dukit.core.delete.DeleteException;
 import io.github.lihuu.dukit.core.delete.DeletePlan;
 import io.github.lihuu.dukit.core.delete.DeleteResult;
@@ -8,7 +9,9 @@ import io.github.lihuu.dukit.core.delete.TreeUpdater;
 import io.github.lihuu.dukit.core.model.DirEntry;
 import io.github.lihuu.dukit.core.model.TreeEntry;
 import io.github.lihuu.dukit.core.model.ScanResult;
+import io.github.lihuu.dukit.core.report.HumanBytes;
 import io.github.lihuu.dukit.core.scan.Exclusions;
+import io.github.lihuu.dukit.core.scan.ProgressListener;
 import io.github.lihuu.dukit.core.trash.TrashException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,7 +22,9 @@ import org.jline.utils.NonBlockingReader;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The full-screen browser: alternate screen, raw mode, one-key navigation.
@@ -78,6 +83,7 @@ public final class FullScreenBrowser {
             while (true) {
                 int width = terminal.getWidth() > 0 ? terminal.getWidth() : DEFAULT_WIDTH;
                 int height = terminal.getHeight() > 0 ? terminal.getHeight() : DEFAULT_HEIGHT;
+                int listRows = Math.max(1, height - 4);
                 draw(writer, renderer.render(state, width, height));
 
                 Key key = parser.next();
@@ -86,14 +92,18 @@ public final class FullScreenBrowser {
                     continue;
                 }
                 if (key == Key.CONFIRM && state.pendingDelete() != null) {
-                    current = executeDelete(state, current, deleteService);
+                    current = executeDelete(state, current, deleteService, listRows);
                     continue;
                 }
                 if (key == Key.CANCEL && state.pendingDelete() != null) {
                     state.cancelDelete();
                     continue;
                 }
-                if (!state.handle(key, Math.max(1, height - 4))) {
+                if (key == Key.REFRESH && state.pendingDelete() == null) {
+                    current = refresh(state, current, exclusions, writer, renderer, width, listRows);
+                    continue;
+                }
+                if (!state.handle(key, listRows)) {
                     break;
                 }
             }
@@ -146,7 +156,7 @@ public final class FullScreenBrowser {
      * Moves the confirmed target and folds the result back into the tree.
      */
     private static @NotNull ScanResult executeDelete(@NotNull TuiState state, @NotNull ScanResult scan,
-            @NotNull DeleteService deleteService) {
+            @NotNull DeleteService deleteService, int listRows) {
         DeletePlan plan = state.pendingDelete();
         if (plan == null) {
             return scan;
@@ -156,7 +166,7 @@ public final class FullScreenBrowser {
         if (result.status() == DeleteResult.Status.TRASHED) {
             try {
                 ScanResult updated = TreeUpdater.remove(scan, plan.path());
-                state.replaceResult(updated);
+                state.replaceResult(updated, listRows);
                 state.setNotice("moved to Trash: " + plan.name());
                 return updated;
             } catch (DeleteException inconsistent) {
@@ -166,6 +176,63 @@ public final class FullScreenBrowser {
         }
         state.setNotice(result.error());
         return scan;
+    }
+
+    /**
+     * Rescans the directory on screen and swaps the fresh subtree in, leaving the user where
+     * they were. The loop is blocked for the whole rescan, so nothing repaints: the status
+     * row says what is happening and the scanner keeps it current. A failed rescan leaves
+     * the tree exactly as it was.
+     */
+    private static @NotNull ScanResult refresh(@NotNull TuiState state, @NotNull ScanResult scan,
+            @NotNull Exclusions exclusions, @NotNull PrintWriter writer, @NotNull ScreenRenderer renderer,
+            int width, int listRows) {
+        Path directory = Path.of(state.currentPath());
+        DirEntry before = state.current();
+        StatusRow status = new StatusRow(writer, renderer, width);
+        status.show("refreshing " + directory + " …");
+        try {
+            ScanResult refreshed = Refresher.refresh(scan, directory, exclusions, status);
+            state.replaceResult(refreshed, listRows);
+            state.setNotice("refreshed: " + Refresher.outcome(before, state.current()));
+            return refreshed;
+        } catch (IOException | DeleteException failure) {
+            state.setNotice("refresh failed: " + failure.getMessage());
+            return scan;
+        }
+    }
+
+    /**
+     * Rewrites the status row in place — the one place that does not go through a full
+     * repaint. While a refresh scans, the loop is blocked and only the scanner's worker
+     * threads report, through here. The row is addressed absolutely, because cursor
+     * save/restore is not universal, and the text is cut to the width so it cannot wrap.
+     */
+    private static final class StatusRow implements ProgressListener {
+        private final PrintWriter writer;
+        private final ScreenRenderer renderer;
+        private final int width;
+
+        StatusRow(@NotNull PrintWriter writer, @NotNull ScreenRenderer renderer, int width) {
+            this.writer = writer;
+            this.renderer = renderer;
+            this.width = width;
+        }
+
+        void show(@NotNull String text) {
+            write(renderer.status(text, width));
+        }
+
+        @Override
+        public void onUpdate(long fileCount, long bytesSeen, @NotNull Path currentDirectory) {
+            show(String.format(Locale.US, "%,d files · %s · %s",
+                    fileCount, HumanBytes.format(bytesSeen), currentDirectory));
+        }
+
+        private synchronized void write(@NotNull String line) {
+            writer.print("\033[" + ScreenRenderer.STATUS_ROW + ";1H" + line + "\033[K");
+            writer.flush();
+        }
     }
 
     private static @Nullable Terminal openTerminal() {

@@ -5,9 +5,9 @@ import io.github.lihuu.clicommon.cli.CliUsageException;
 import io.github.lihuu.clicommon.cli.GlobalOptionsMixin;
 import io.github.lihuu.dukit.core.browse.Browser;
 import io.github.lihuu.dukit.core.model.ScanResult;
+import io.github.lihuu.dukit.core.scan.DirectoryLister;
 import io.github.lihuu.dukit.core.scan.Exclusions;
 import io.github.lihuu.dukit.core.tui.FullScreenBrowser;
-import io.github.lihuu.dukit.core.tui.TuiState;
 import org.jetbrains.annotations.NotNull;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -33,7 +33,7 @@ public final class BrowseCommand extends CliCommand.Action {
         if (!root.interactive) {
             throw new CliUsageException("browse requires an interactive terminal; use 'scan' instead");
         }
-        ScanResult result = root.scanTree(path, excludes, options.quiet, TuiState.TOP_FILES);
+        ScanResult result = root.scanTree(path, excludes, options.quiet, DirectoryLister.PREVIEW_FILES);
         root.reportScanErrors(result, options.quiet);
         boolean color = root.outputStyle().isAnsi();
         Exclusions exclusions = Exclusions.compile(this.excludes == null ? List.of() : this.excludes);

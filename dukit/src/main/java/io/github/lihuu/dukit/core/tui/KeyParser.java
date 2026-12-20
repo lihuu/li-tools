@@ -44,6 +44,7 @@ public final class KeyParser {
             case 'd', 'D' -> Key.DELETE;
             case 'y', 'Y' -> Key.CONFIRM;
             case 'n', 'N' -> Key.CANCEL;
+            case 'r', 'R' -> Key.REFRESH;
             case 't', 'T' -> Key.TOGGLE_FILES;
             case 'g' -> Key.HOME;
             case 'G' -> Key.END;

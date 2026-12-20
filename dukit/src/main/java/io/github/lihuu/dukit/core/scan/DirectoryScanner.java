@@ -74,6 +74,8 @@ public final class DirectoryScanner {
     private static final int MAX_EXTRA_WORKERS = 64;
 
     private final List<String> excludePatterns;
+    /** Set instead of {@link #excludePatterns} when the caller already compiled the rule. */
+    private final @Nullable Exclusions compiledExclusions;
     private final int parallelism;
     private final long stallBudgetNanos;
 
@@ -82,12 +84,20 @@ public final class DirectoryScanner {
     }
 
     /**
+     * Scans with the rule an earlier scan compiled, so a rescan skips exactly what that scan
+     * skipped.
+     */
+    public DirectoryScanner(@NotNull Exclusions exclusions) {
+        this(List.of(), 0, DEFAULT_STALL_BUDGET_NANOS, exclusions);
+    }
+
+    /**
      * @param parallelism worker count; {@code 0} sizes the pool from the machine. {@code 1}
      *                    forces the serial path, which is what tests use when they assert
      *                    error ordering.
      */
     DirectoryScanner(@NotNull List<String> excludePatterns, int parallelism) {
-        this(excludePatterns, parallelism, DEFAULT_STALL_BUDGET_NANOS);
+        this(excludePatterns, parallelism, DEFAULT_STALL_BUDGET_NANOS, null);
     }
 
     /**
@@ -95,10 +105,16 @@ public final class DirectoryScanner {
      *                         must be positive
      */
     DirectoryScanner(@NotNull List<String> excludePatterns, int parallelism, long stallBudgetNanos) {
+        this(excludePatterns, parallelism, stallBudgetNanos, null);
+    }
+
+    private DirectoryScanner(@NotNull List<String> excludePatterns, int parallelism, long stallBudgetNanos,
+            @Nullable Exclusions compiledExclusions) {
         if (stallBudgetNanos <= 0) {
             throw new IllegalArgumentException("stallBudgetNanos must be positive: " + stallBudgetNanos);
         }
         this.excludePatterns = List.copyOf(excludePatterns);
+        this.compiledExclusions = compiledExclusions;
         this.parallelism = parallelism;
         this.stallBudgetNanos = stallBudgetNanos;
     }
@@ -137,7 +153,8 @@ public final class DirectoryScanner {
     private @NotNull Run execute(@NotNull Path root, @NotNull ProgressListener listener,
             boolean buildTree, int topLimit, int topFiles) {
         Path absolute = root.toAbsolutePath().normalize();
-        Exclusions exclusions = Exclusions.compile(excludePatterns, absolute.getFileSystem());
+        Exclusions compiled = compiledExclusions;
+        Exclusions exclusions = compiled != null ? compiled : Exclusions.compile(excludePatterns, absolute.getFileSystem());
 
         Run run = new Run(absolute, exclusions, listener, buildTree, topLimit, topFiles, stallBudgetNanos);
         // One worker per processor: the previous two-per-processor default oversubscribed

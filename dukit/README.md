@@ -25,6 +25,7 @@ When investigating disk usage, developers and automated agents usually face dist
 - **Full-Screen Interactive TUI Browser**: Alternate screen buffer powered by JLine FFM, working identically across macOS, Linux, and Windows 11 console.
 - **Safe Trash Deletion**: Press `d` in the TUI to inspect a modal confirmation dialog and move subtrees safely to the OS Trash (never permanent delete).
 - **Direct Files On Demand**: Press `t` to reveal the current directory's direct files, largest first — read from that one directory when you ask, so the scan tree stays directory-only. A directory with no subdirectories lists its files without being asked.
+- **Refresh In Place**: Press `r` after deleting something outside dukit. Only the directory on screen and its subdirectories are read again; every parent's total follows. At the scan root it is a full rescan.
 - **Bounded Streaming Top-N**: Evaluates the biggest directories or files using fixed-size min-heaps, keeping memory constant regardless of disk size.
 
 ---
@@ -86,6 +87,7 @@ Run `dukit` or `dukit browse` in any interactive terminal:
 | `s` | Cycle sort order: Size → Name → Count |
 | `t` | **Show / hide the current directory's direct files**, largest first (display only; files are listed automatically when the directory has no subdirectories) |
 | `d` | **Move directory to system Trash** (review modal dialog, press `y` to confirm) |
+| `r` | **Rescan the current directory**: re-reads the directory on screen and everything below it, then updates its size and every parent's total. Use it after deleting files elsewhere; at the scan root it is a full rescan |
 | `q` / `Ctrl+C` | Cleanly exit full-screen mode |
 
 ---

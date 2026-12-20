@@ -6,6 +6,7 @@ import io.github.lihuu.dukit.core.model.FileEntry;
 import io.github.lihuu.dukit.core.model.TreeEntry;
 import io.github.lihuu.dukit.core.report.HumanBytes;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,6 +23,9 @@ import java.util.Locale;
  * on screen.
  */
 public final class ScreenRenderer {
+    /** Terminal row (counting from 1) of the status line under the header. */
+    public static final int STATUS_ROW = 3;
+
     private static final String RESET = "\033[0m";
     private static final String REVERSE = "\033[7m";
     private static final String BOLD = "\033[1m";
@@ -61,8 +65,7 @@ public final class ScreenRenderer {
         lines.add(style(DIM, fit(summary, columns)));
         // A notice takes the separator's row rather than adding one: the frame must stay
         // exactly as tall as the terminal, or every repaint scrolls the header off the top.
-        String notice = state.notice();
-        lines.add(style(DIM, notice == null ? "─".repeat(columns) : fit("  " + notice, columns)));
+        lines.add(status(state.notice(), columns));
 
         List<TreeEntry> entries = state.entries();
         int listRows = Math.max(1, rows - 4);
@@ -126,14 +129,6 @@ public final class ScreenRenderer {
         return line;
     }
 
-    private @NotNull String footer(@NotNull TuiState state, int count, int columns) {
-        String position = count == 0 ? "0/0" : (state.selected() + 1) + "/" + count;
-        String help = "↑↓ move  ⏎ enter  ⌫ back  s sort(" + state.sortKey().label()
-                + ")  d delete  t files(" + filesMode(state) + ")  q quit";
-        int helpWidth = Math.max(0, columns - position.length() - 1);
-        return fit(padRight(help, helpWidth) + " " + position, columns);
-    }
-
     /**
      * Says what the empty list means. The three cases are genuinely different: nothing at all
      * below this directory, files but no subdirectories, and subdirectories the user has not
@@ -144,6 +139,36 @@ public final class ScreenRenderer {
             return "  (empty)";
         }
         return state.filesVisible() ? "  (no files)" : "  (no subdirectories)";
+    }
+
+    /**
+     * The row under the header, styled the way the frame draws it: a status message, or the
+     * plain separator when there is none. The frame uses it for a notice; a caller that
+     * rewrites the row while the loop is otherwise busy — a refresh that is scanning — gets
+     * the same look, and never a line long enough to wrap.
+     *
+     * @param text the status, or {@code null} for the separator
+     */
+    public @NotNull String status(@Nullable String text, int columns) {
+        int width = Math.max(20, columns);
+        return style(DIM, text == null ? "─".repeat(width) : fit("  " + text, width));
+    }
+
+    private @NotNull String footer(@NotNull TuiState state, int count, int columns) {
+        String position = count == 0 ? "0/0" : (state.selected() + 1) + "/" + count;
+        // The arrow and Enter gestures explain themselves; when the row is too narrow they
+        // are the first to go, so the letter keys — which nothing on screen speaks for —
+        // stay, and quit is always among them.
+        List<String> hints = new ArrayList<>(List.of("↑↓ move", "⏎ enter", "⌫ back",
+                "s sort(" + state.sortKey().label() + ")", "d delete", "t files(" + filesMode(state) + ")",
+                "r refresh", "q quit"));
+        int room = Math.max(0, columns - position.length() - 1);
+        String help = String.join("  ", hints);
+        while (help.length() > room && hints.size() > 1) {
+            hints.remove(0);
+            help = String.join("  ", hints);
+        }
+        return fit(padRight(help, room) + " " + position, columns);
     }
 
     /**

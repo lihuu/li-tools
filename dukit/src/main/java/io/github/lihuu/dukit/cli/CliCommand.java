@@ -7,6 +7,7 @@ import io.github.lihuu.dukit.app.ApplicationInfo;
 import io.github.lihuu.dukit.core.model.ScanError;
 import io.github.lihuu.dukit.core.model.ScanResult;
 import io.github.lihuu.dukit.core.model.TopResult;
+import io.github.lihuu.dukit.core.scan.DirectoryLister;
 import io.github.lihuu.dukit.core.scan.DirectoryScanner;
 import io.github.lihuu.dukit.core.scan.Exclusions;
 import io.github.lihuu.dukit.core.browse.Browser;
@@ -15,7 +16,6 @@ import io.github.lihuu.dukit.core.trash.TrashStores;
 import io.github.lihuu.dukit.core.report.JsonReporter;
 import io.github.lihuu.dukit.core.scan.ProgressPrinter;
 import io.github.lihuu.dukit.core.tui.FullScreenBrowser;
-import io.github.lihuu.dukit.core.tui.TuiState;
 import org.jetbrains.annotations.NotNull;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
@@ -72,7 +72,7 @@ public final class CliCommand implements Callable<Integer> {
             return CliExitCode.OK;
         }
         ScanResult result = scanTree(path == null ? "." : path, null, globalOptions.quiet,
-                interactive ? TuiState.TOP_FILES : 0);
+                interactive ? DirectoryLister.PREVIEW_FILES : 0);
         reportScanErrors(result, globalOptions.quiet);
         if (interactive) {
             if (FullScreenBrowser.run(result, outputStyle().isAnsi(), deleteService(), Exclusions.none())) {

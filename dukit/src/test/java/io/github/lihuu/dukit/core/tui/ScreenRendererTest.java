@@ -173,4 +173,34 @@ class ScreenRendererTest {
 
         assertTrue(lines.get(9).trim().endsWith("2/2"), lines.get(9));
     }
+
+    @Test
+    void footerKeepsTheLetterKeysOnAnEightyColumnTerminal() {
+        String footer = new ScreenRenderer(false).render(state, 80, 10).get(9);
+
+        assertTrue(footer.contains("r refresh"), "refresh is discoverable: " + footer);
+        assertTrue(footer.contains("q quit"), "quit is never the hint that gets cut: " + footer);
+        assertTrue(footer.trim().endsWith("1/2"), footer);
+        assertFalse(footer.contains("…"), "nothing is cut mid-word: " + footer);
+    }
+
+    @Test
+    void footerGivesUpTheArrowGesturesBeforeTheLetterKeys() {
+        String narrow = new ScreenRenderer(false).render(state, 46, 10).get(9);
+
+        assertFalse(narrow.contains("↑↓"), "on a narrow terminal the self-explanatory gestures go first: " + narrow);
+        assertTrue(narrow.contains("d delete"), narrow);
+        assertTrue(narrow.contains("r refresh"), narrow);
+        assertTrue(narrow.contains("q quit"), narrow);
+        assertFalse(narrow.contains("…"), "nothing is cut mid-word: " + narrow);
+    }
+
+    @Test
+    void statusLineIsStyledAndFitsTheWidth() {
+        ScreenRenderer renderer = new ScreenRenderer(true);
+
+        assertEquals("\033[90m  refreshing\033[0m", renderer.status("refreshing", 80));
+        assertEquals("  refreshing /some/…", new ScreenRenderer(false).status("refreshing /some/long/path", 20));
+        assertTrue(new ScreenRenderer(false).status(null, 40).startsWith("────"), "no status: the plain separator");
+    }
 }

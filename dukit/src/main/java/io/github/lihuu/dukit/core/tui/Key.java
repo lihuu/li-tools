@@ -18,6 +18,7 @@ public enum Key {
     DELETE,
     CONFIRM,
     CANCEL,
+    REFRESH,
     QUIT,
     NONE
 }

@@ -37,9 +37,6 @@ import java.util.List;
  * scan's bounded preview when the directory can no longer be read.
  */
 public final class TuiState {
-    /** How many of a directory's largest direct files the scan keeps as a fallback preview. */
-    public static final int TOP_FILES = 10;
-
     private final Path rootPath;
     private final Exclusions exclusions;
     private final Deque<DirEntry> trail = new ArrayDeque<>();
@@ -159,44 +156,42 @@ public final class TuiState {
     }
 
     /**
-     * Swaps in a tree that had a node removed, keeping the user where they were when the
-     * directory they were standing in still exists.
+     * Swaps in a tree that changed underneath the browser — a node removed, a subtree
+     * rescanned — and keeps the user where they were: the trail follows the same names, and
+     * the cursor stays on the entry it was on as long as that entry is still listed. When it
+     * is not, whatever slid into its place is selected instead.
+     *
+     * @param visibleRows how many rows the list may occupy
      */
-    public void replaceResult(@NotNull ScanResult updated) {
-        List<String> names = new ArrayList<>();
-        Iterator<DirEntry> ancestors = trail.descendingIterator();
-        ancestors.next();
-        while (ancestors.hasNext()) {
-            names.add(ancestors.next().name());
-        }
-
-        Deque<DirEntry> rebuilt = new ArrayDeque<>();
-        DirEntry current = updated.root();
-        rebuilt.addLast(current);
-        for (String name : names) {
-            DirEntry next = null;
-            for (DirEntry child : current.children()) {
-                if (child.name().equals(name)) {
-                    next = child;
-                    break;
-                }
-            }
-            if (next == null) {
-                break;
-            }
-            rebuilt.addLast(next);
-            current = next;
-        }
+    public void replaceResult(@NotNull ScanResult updated, int visibleRows) {
+        Path directory = currentDirectory();
+        TreeEntry highlighted = selectedEntry();
 
         trail.clear();
-        for (DirEntry entry : rebuilt) {
-            // rebuilt runs root -> current; the trail's head must be the current directory.
+        for (DirEntry entry : updated.chainTo(directory)) {
+            // The chain runs root -> current; the trail's head must be the current directory.
             trail.addFirst(entry);
         }
         pendingDelete = null;
         refreshFiles();
-        selected = Math.max(0, Math.min(selected, Math.max(0, entries().size() - 1)));
-        scroll = Math.max(0, Math.min(scroll, selected));
+        int kept = indexOfName(highlighted == null ? null : highlighted.name());
+        if (kept >= 0) {
+            selected = kept;
+        }
+        clamp(visibleRows);
+    }
+
+    private int indexOfName(@Nullable String name) {
+        if (name == null) {
+            return -1;
+        }
+        List<TreeEntry> entries = entries();
+        for (int index = 0; index < entries.size(); index++) {
+            if (entries.get(index).name().equals(name)) {
+                return index;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -247,6 +242,11 @@ public final class TuiState {
      * @return false when the caller should exit
      */
     public boolean handle(@NotNull Key key, int visibleRows) {
+        if (key != Key.NONE) {
+            // A notice describes the state it was raised in; the next real key leaves it.
+            // The idle redraw also arrives here as NONE and must not wipe it.
+            notice = null;
+        }
         int rows = Math.max(1, visibleRows);
         switch (key) {
             case UP -> move(selected - 1, rows);
